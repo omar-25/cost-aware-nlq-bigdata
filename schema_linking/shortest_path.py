@@ -8,7 +8,7 @@ def get_shortest_path_subgraph(graph, source_tables, destination_tables):
     selected source and destination tables.
     """
 
-    selected_nodes = set()
+    reduced_graph = nx.Graph()
     paths = []
 
     for source in source_tables:
@@ -26,11 +26,23 @@ def get_shortest_path_subgraph(graph, source_tables, destination_tables):
 
                 for path in shortest_paths:
                     paths.append(path)
-                    selected_nodes.update(path)
+
+                    # Add only nodes and edges belonging to this path
+                    reduced_graph.add_nodes_from(path)
+
+                    for i in range(len(path) - 1):
+                        edge_data = graph.get_edge_data(
+                            path[i],
+                            path[i + 1]
+                        )
+
+                        reduced_graph.add_edge(
+                            path[i],
+                            path[i + 1],
+                            **edge_data
+                        )
 
             except nx.NetworkXNoPath:
                 continue
-
-    reduced_graph = graph.subgraph(selected_nodes).copy()
 
     return reduced_graph, paths

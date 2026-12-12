@@ -1,0 +1,6 @@
+question_id,db_id,difficulty,llm_tables,intermediate_tables,graph_tables,gold_tables,llm_precision,llm_recall,llm_f1,graph_precision,graph_recall,graph_f1,status
+1471,debit_card_specializing,simple,customers,,customers,customers,1.0,1.0,1.0,1.0,1.0,1.0,success
+1472,debit_card_specializing,moderate,customers,,customers,"customers, yearmonth",1.0,0.5,0.6667,1.0,0.5,0.6667,success
+1473,debit_card_specializing,moderate,customers,,customers,"customers, yearmonth",1.0,0.5,0.6667,1.0,0.5,0.6667,success
+1476,debit_card_specializing,challenging,customers,,customers,"customers, yearmonth",1.0,0.5,0.6667,1.0,0.5,0.6667,success
+1479,debit_card_specializing,moderate,customers,,customers,"customers, yearmonth",1.0,0.5,0.6667,1.0,0.5,0.6667,success

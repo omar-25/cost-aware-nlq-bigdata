@@ -1,0 +1,42 @@
+GRAPH ANALYSIS STATISTICS
+Databases analyzed: 11
+
+nodes
+Total: 75.000
+Mean: 6.818
+Minimum: 3.000
+Maximum: 13.000
+
+edges
+Total: 75.000
+Mean: 6.818
+Minimum: 1.000
+Maximum: 19.000
+
+connected_components
+Total: 15.000
+Mean: 1.364
+Minimum: 1.000
+Maximum: 4.000
+
+average_shortest_path
+Total: 18.239
+Mean: 1.658
+Minimum: 1.000
+Maximum: 2.111
+
+diameter
+Total: 29.000
+Mean: 2.636
+Minimum: 1.000
+Maximum: 4.000
+
+density
+Total: 4.110
+Mean: 0.374
+Minimum: 0.100
+Maximum: 0.667
+
+KEY FINDINGS
+Most edges: formula_1 (19)
+Most connected components: debit_card_specializing (4)
