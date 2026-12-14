@@ -11,8 +11,7 @@ def main() -> None:
     questions = load_questions(bird, ROOT / "subset_ids.json")
     executor = SQLiteExecutor(bird / "dev_databases", FileCache(ROOT / ".cache" / "gold"))
     for q in questions:
-        if executor.gold(q) != executor.gold(q):  # second read comes from the cache
-            print("cache round-trip differs:", q.question_id)
+        executor.gold(q)
     print(len(questions), "gold results cached")
 
 
