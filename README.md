@@ -31,3 +31,7 @@ Open a Colab notebook and run this cell once per fresh runtime. Run subsequent c
 Upload datasets to `data/` or use mounted storage. Write generated experiment outputs under `results/` and copy anything you need to keep to persistent storage before the Colab runtime resets.
 
 For local work, run `python -m pip install -r requirements.txt` from the repository root. Use `.env.example` as a template for local configuration and Colab Secrets for credentials needed in notebooks.
+
+## Conditions D and E
+
+See [docs/orchestration.md](docs/orchestration.md). The full run is `experiments/run_d_e.sh`.
