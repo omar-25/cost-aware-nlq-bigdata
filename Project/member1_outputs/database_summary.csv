@@ -1,0 +1,12 @@
+db_id,question_count,mean_question_words,table_count,column_count,schema_tokens
+european_football_2,129,13.8,7,199,1969
+formula_1,174,14.6,13,94,1178
+card_games,191,14.9,6,115,976
+codebase_community,186,14.0,8,71,916
+california_schools,89,22.0,3,89,905
+financial,106,15.7,8,55,656
+thrombosis_prediction,163,18.3,3,64,594
+student_club,158,13.0,8,48,489
+superhero,129,10.2,10,31,457
+toxicology,145,11.5,4,11,275
+debit_card_specializing,64,14.2,5,21,219

@@ -1,0 +1,8 @@
+db_id,evaluated_questions,failed_questions,failure_rate_pct,schema_tokens
+toxicology,43,21,48.83720930232558,275
+superhero,41,8,19.51219512195122,457
+financial,42,20,47.61904761904762,656
+california_schools,31,19,61.29032258064516,905
+codebase_community,67,28,41.791044776119406,916
+card_games,69,30,43.47826086956522,976
+formula_1,6,2,33.333333333333336,1178

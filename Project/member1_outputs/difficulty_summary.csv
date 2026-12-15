@@ -1,0 +1,4 @@
+difficulty,question_count,percent,mean_question_words,median_question_words
+simple,925,60.3,12.7,12.0
+moderate,464,30.2,16.9,16.0
+challenging,145,9.5,18.9,17.0
