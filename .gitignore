@@ -1,6 +1,12 @@
 # Local datasets and raw outputs
 /data/*
 !/data/.gitkeep
+dev_databases/
+dev.json
+dev_*.json
+*.sqlite
+*.sqlite3
+*.db
 /results/*
 !/results/.gitkeep
 outputs/
@@ -10,6 +16,16 @@ logs/
 wandb/
 mlruns/
 *.log
+response_cache/
+condition_a.jsonl
+condition_b.jsonl
+paused_attempts.jsonl
+baseline_summary.csv
+run_manifest.json
+!/results/condition_a.jsonl
+!/results/condition_b.jsonl
+!/results/baseline_summary.csv
+*.zip
 
 # Local environment and credentials
 .env

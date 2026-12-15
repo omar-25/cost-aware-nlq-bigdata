@@ -1,1 +1,1 @@
-# Add shared Python dependencies here as project components are introduced.
+requests>=2.32.5,<3
