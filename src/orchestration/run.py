@@ -43,6 +43,19 @@ def spread(items: list, n: int) -> list:
     return items if n >= len(items) else [items[i * len(items) // n] for i in range(n)]
 
 
+def interleave(questions: list[Question]) -> list[Question]:
+    """Round-robin over databases, keeping file order within each one.
+
+    The free tier allows ~50 questions a day; this way any prefix of the run
+    covers every database instead of the first one or two in the file.
+    """
+    by_db: dict[str, list[Question]] = {}
+    for q in questions:
+        by_db.setdefault(q.db_id, []).append(q)
+    queues = list(by_db.values())
+    return [queue[i] for i in range(max(map(len, queues))) for queue in queues if i < len(queue)]
+
+
 def run(pipeline: Pipeline, questions: list[Question], conditions: list[str], out_dir: Path) -> bool:
     """Return True when every question has a record for every condition.
 
@@ -94,6 +107,8 @@ def main() -> int:
     p.add_argument("--smoke", type=int, metavar="N",
                    help="only N questions spread over the subset, written to results/smoke/")
     p.add_argument("--subset", type=Path, default=ROOT / "experiments" / "subset_ids.json")
+    p.add_argument("--interleave", action="store_true",
+                   help="alternate databases so a partial run is spread over all of them")
     p.add_argument("--bird-dir", type=Path,
                    default=Path(os.environ.get("BIRD_DIR", ROOT / "data" / "dev_20240627")))
     p.add_argument("--results", type=Path, default=ROOT / "results")
@@ -101,6 +116,8 @@ def main() -> int:
     a = p.parse_args()
 
     questions = load_questions(a.bird_dir, a.subset)
+    if a.interleave:
+        questions = interleave(questions)
     out = a.results
     if a.smoke:
         questions, out = spread(questions, a.smoke), a.results / "smoke"

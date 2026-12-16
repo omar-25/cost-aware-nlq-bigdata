@@ -162,3 +162,10 @@ def test_runner_keeps_conditions_aligned_when_a_question_fails(tmp_path):
     assert run(p, [Q, q2], ["C", "D", "E"], tmp_path) is False
     for c in "CDE":
         assert [r["question_id"] for r in records.load(tmp_path / f"condition_{c}.jsonl")] == [7]
+
+
+def test_interleave_alternates_databases_and_keeps_every_question():
+    from src.orchestration.run import interleave
+    qs = [Question(i, db, "q", "", "simple") for i, db in enumerate("aaabbc")]
+    out = interleave(qs)
+    assert [q.db_id for q in out] == list("abcaba") and sorted(q.question_id for q in out) == list(range(6))
