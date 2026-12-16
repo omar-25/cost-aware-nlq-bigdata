@@ -4,11 +4,43 @@
 > which is generated from the JSONL files. Where the text offers alternatives
 > in {braces}, keep the one the numbers support.
 >
-> **Status 16 Dec 2026:** only rows A and B are filled, from Member 2's real runs
-> (`results/condition_a.jsonl`, `condition_b.jsonl`), on the 296 of their 299
-> questions whose gold query ran within 30 s. C does not exist yet and D/E have
-> not been run, so all other numbers are still open. If D/E cover the same 296
-> questions the A/B values stay as they are; otherwise regenerate them.
+> **Status 17 Dec 2026: the main comparison below is not filled.** All five
+> conditions have run on only 38 common questions, and those are not
+> representative (see "Results available so far"). The placeholders stay open
+> until C-E cover the A/B question set, or the team agrees to report a smaller set.
+
+## Results available so far
+
+Every number here comes from the JSONL files via `results/figures/numbers.md`.
+
+**A against B, 296 questions** (Member 2's run; the 299 shared IDs minus 575,
+577 and 701, whose gold query timed out at 30 s):
+
+| Condition | Accuracy (95% interval) | USD per 1,000 questions | Tokens per question | Median latency (s) |
+| --- | --- | --- | --- | --- |
+| A: `gpt-oss-120b`, full schema | 57.1% (51.4-62.6) | $0.48 | 1,142 | 0.99 |
+| B: `gpt-oss-20b`, full schema | 57.8% (52.1-63.3) | $0.25 | 1,154 | 0.71 |
+
+The cheap model matched the strong one: the intervals overlap almost entirely.
+
+**All five conditions, 38 questions.** Groq's free tier allows 100 requests a day
+to `gpt-oss-20b` on our account, and the run stopped after the first 38 IDs in
+file order: 31 from `california_schools` and 7 from `financial`. Member 1's EDA
+found `california_schools` the hardest database, so these accuracies are far below
+the 296-question figures and must not be read as the subset's.
+
+| Condition | Correct / 38 | Accuracy (95% interval) | USD per 1,000 questions | Calls per question | Median latency (s) |
+| --- | --- | --- | --- | --- | --- |
+| A: strong, full schema | 11 | 28.9% (17.0-44.8) | $0.59 | 1.00 | 1.17 |
+| B: cheap, full schema | 12 | 31.6% (19.1-47.5) | $0.31 | 1.00 | 0.67 |
+| C: cheap + linking | 9 | 23.7% (13.0-39.2) | $0.41 | 2.03 | 3.18 |
+| D: k cheap + voting | 10 | 26.3% (15.0-42.0) | $1.10 | 4.74 | 5.67 |
+| E: D + escalation | 11 | 28.9% (17.0-44.8) | $1.27 | 5.00 | 6.18 |
+
+In E, 10 of 38 questions (26%) were escalated. Escalation fixed 2 of them and
+broke 1 that D had right. With 38 questions the intervals overlap for every pair
+of conditions, so these figures show no difference between conditions in either
+direction.
 
 ## Results
 
@@ -26,15 +58,15 @@ themselves used free tiers. Every call is counted, including failed attempts.
 
 | Condition | Accuracy (95% interval) | USD per 1,000 questions | Tokens per question | Calls per question | Median latency (s) |
 | --- | --- | --- | --- | --- | --- |
-| A: strong, full schema | 57.1% (51.4-62.6) | $0.48 | 1,142 | 1.01 | 0.99 |
-| B: cheap, full schema | 57.8% (52.1-63.3) | $0.25 | 1,154 | 1.00 | 0.71 |
+| A: strong, full schema | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] |
+| B: cheap, full schema | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] |
 | C: cheap + linking | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] |
 | D: k cheap + voting | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] |
 | E: D + escalation | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] |
 
-Condition A sets the accuracy reference at 57.1% for
-$0.48 per 1,000 questions, and B sets the cost floor at
-$0.25 with 57.8% accuracy. The full pipeline, E,
+Condition A sets the accuracy reference at [NUMBER FROM RUN]% for
+$[NUMBER FROM RUN] per 1,000 questions, and B sets the cost floor at
+$[NUMBER FROM RUN] with [NUMBER FROM RUN]% accuracy. The full pipeline, E,
 reaches [NUMBER FROM RUN]%, a difference of [NUMBER FROM RUN] points from A, at
 [NUMBER FROM RUN]% of A's cost. {E is cheaper than A. / E is not cheaper than
 A: the calls spent on linking and voting cost more than they save.}
@@ -97,9 +129,9 @@ directly is the better choice.}
 
 ### Limitations
 
-- **Prices decide the outcome.** Costs use list prices read on 14 December 2026.
-  The strong model's price is due to double on 1 January 2027, which would
-  favour the pipeline. The logged token counts allow costs to be recomputed.
+- **Prices decide the outcome.** Costs use list prices read on 14 December 2026
+  (A's prices as set by Member 2). All runs used free tiers, so no money was
+  spent. The logged token counts allow costs to be recomputed.
 - **Voting cannot catch shared errors.** If the cheap models make the same
   mistake, the vote confirms it and the question is not escalated.
 - **Matching rows is not proof of a correct query.** A wrong query can return

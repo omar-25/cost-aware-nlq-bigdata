@@ -65,3 +65,7 @@ checkpoints/
 *.keras
 *.gguf
 pytorch_model*.bin
+!/results/condition_C.jsonl
+!/results/condition_D.jsonl
+!/results/condition_E.jsonl
+!/results/figures/
