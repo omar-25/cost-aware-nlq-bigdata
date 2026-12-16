@@ -44,17 +44,22 @@ def spread(items: list, n: int) -> list:
 
 
 def run(pipeline: Pipeline, questions: list[Question], conditions: list[str], out_dir: Path) -> bool:
-    """Return True when every question has a record for every condition."""
-    complete = True
-    for condition in conditions:
-        path = out_dir / f"condition_{condition}.jsonl"
+    """Return True when every question has a record for every condition.
+
+    Question by question, every condition in turn: if a daily limit stops the run,
+    the conditions still cover the same questions.
+    """
+    paths = {c: out_dir / f"condition_{c}.jsonl" for c in conditions}
+    done = {}
+    for c, path in paths.items():
         existing = records.load(path) if path.exists() else []
         if stale := {r.get("config_id") for r in existing} - {pipeline.config.config_id()}:
             raise FatalError(f"{path} was made with other settings ({stale}); move it away first")
-        done = {r["question_id"] for r in existing}
-        failures = 0
-        for n, q in enumerate(questions, 1):
-            if q.question_id in done:
+        done[c] = {r["question_id"] for r in existing}
+    complete, failures = True, 0
+    for n, q in enumerate(questions, 1):
+        for condition in conditions:
+            if q.question_id in done[condition]:
                 continue
             try:
                 record = pipeline.run(q, condition)
@@ -63,9 +68,9 @@ def run(pipeline: Pipeline, questions: list[Question], conditions: list[str], ou
                 print(f"{condition} {n}/{len(questions)} q{q.question_id}: skipped, {err}")
                 if failures == MAX_CONSECUTIVE_FAILURES:
                     raise StopRun("several questions in a row failed after all retries") from err
-                continue
+                break  # leave the other conditions of this question for the rerun too
             failures = 0
-            records.append(path, record)
+            records.append(paths[condition], record)
             print(f"{condition} {n}/{len(questions)} q{q.question_id}: correct={record['correct']} "
                   f"k={record['k']} votes={record['votes']} escalated={record['escalated']} "
                   f"${sum(record['cost'].values()):.6f}", flush=True)

@@ -1,4 +1,5 @@
-"""Conditions D (linking + k cheap samples + voting) and E (D + escalation)."""
+"""Conditions C (linking + one cheap call), D (linking + k cheap samples + voting)
+and E (D + escalation)."""
 from src.pipeline import GenerationInput, build_prompt, extract_sql, load_schema
 
 from .aggregator import Candidate, aggregate
@@ -10,7 +11,7 @@ from .interfaces import LLMRequest, Question, SQLExecutor
 from .linking import link_tables
 from .selection import choose_k
 
-CONDITIONS = ("D", "E")
+CONDITIONS = ("C", "D", "E")
 
 
 def sql_from(text: str) -> str:
@@ -38,9 +39,17 @@ class Pipeline:
         cfg, schema = self.config, self.schemas[q.db_id]
 
         link = link_tables(q, schema, self.coordinator, cfg)
-        k, k_reason = choose_k(link, cfg)
         prompt = self.prompt(q, link.tables)
-        generated = self.coordinator.generate(prompt, k)
+        if condition == "C":
+            # The same request as D's first sample (cheap model, temperature 0), so C
+            # reuses D's cached call: C is exactly "D with k=1 and no vote".
+            k, k_reason = 1, "condition C: one cheap call"
+            model = cfg.voting_pool[0]
+            request = LLMRequest(model, prompt, cfg.first_temperature, cfg.max_tokens, sample_index=0)
+            generated = [(model, self.coordinator.call(request, "generation"))]
+        else:
+            k, k_reason = choose_k(link, cfg)
+            generated = self.coordinator.generate(prompt, k)
 
         candidates = []
         for i, (model, call) in enumerate(generated):

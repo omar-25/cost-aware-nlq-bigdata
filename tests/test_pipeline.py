@@ -137,3 +137,28 @@ def test_infrastructure_failure_is_never_scored_as_a_wrong_answer(tmp_path):
     assert not (tmp_path / "condition_D.jsonl").exists()
     with pytest.raises(StopRun):
         run(p, [Q] * 3, ["D"], tmp_path)
+
+
+def test_c_is_linking_plus_one_cheap_call_and_shares_ds_cache():
+    cache = DictCache()
+    p, client = make(["SELECT 1", "SELECT 2", "SELECT 3"], cache=cache)
+    c = p.run(Q, "C")
+    assert c["k"] == 1 and c["sql"] == "SELECT 1" and c["correct"] and not c["escalated"]
+    assert c["calls_by_phase"] == {"linking": 1, "generation": 1, "retries": 0, "escalation": 0}
+    assert client.requests[-1].model == CFG.voting_pool[0] and client.requests[-1].temperature == 0
+    p.run(Q, "D")
+    assert len(client.requests) == 2 + 2  # D adds only samples 1 and 2
+
+
+def test_runner_keeps_conditions_aligned_when_a_question_fails(tmp_path):
+    q2 = Question(8, "db", "Other?", "", "simple", "G")
+    def script(r):
+        if "schema linking assistant" in r.prompt:
+            return '{"source_tables": ["a"]}'
+        return TransientError("down") if "Other?" in r.prompt else "SELECT 1"
+    client = ScriptedClient(script)
+    coord = Coordinator(CFG, {"groq": client, "gemini": client}, DictCache(), sleep=lambda s: None)
+    p = Pipeline(CFG, coord, TableExecutor(ROWS, ((1,),), DB), {"db": SCHEMA})
+    assert run(p, [Q, q2], ["C", "D", "E"], tmp_path) is False
+    for c in "CDE":
+        assert [r["question_id"] for r in records.load(tmp_path / f"condition_{c}.jsonl")] == [7]

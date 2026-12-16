@@ -44,7 +44,9 @@ class Config:
     # Sample i uses voting_pool[i % len(voting_pool)], so families alternate.
     voting_pool: tuple = ("openai/gpt-oss-20b", "gemini-3.1-flash-lite")
     linking_model: str = "gemini-3.1-flash-lite"
-    strong_model: str = "gemini-3.8-flash"
+    # Condition A's model: E escalates to what A used, on Groq's free tier. Gemini
+    # 3.8 Flash spent 4,527 thinking tokens on one smoke-test escalation.
+    strong_model: str = "openai/gpt-oss-120b"
     # Provisional thresholds; the plan takes the final ones from the EDA.
     k_small: int = 2
     k_medium: int = 3
