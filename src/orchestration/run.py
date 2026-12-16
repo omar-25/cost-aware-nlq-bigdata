@@ -15,7 +15,8 @@ from . import records
 from .config import Config
 from .coordinator import CallExhausted, Coordinator, StopRun
 from .interfaces import FatalError, Question
-from .member2_fallback import FileCache, SQLiteExecutor, make_clients
+from .cache import FileCache
+from .member2_adapter import Member2Executor, make_clients
 from .pipeline import CONDITIONS, Pipeline
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -76,7 +77,7 @@ def build_pipeline(config: Config, clients: dict, bird_dir: Path, cache_dir: Pat
     databases = bird_dir / "dev_databases"
     schemas = {d: extract_schema(str(databases / d / f"{d}.sqlite"))
                for d in sorted({q.db_id for q in questions})}
-    executor = SQLiteExecutor(databases, FileCache(cache_dir / "gold"), config.sql_timeout_s)
+    executor = Member2Executor(databases, config.sql_timeout_s)
     return Pipeline(config, Coordinator(config, clients, FileCache(cache_dir / "llm")),
                     executor, schemas)
 
@@ -87,7 +88,7 @@ def main() -> int:
     p.add_argument("--conditions", nargs="+", choices=CONDITIONS, default=list(CONDITIONS))
     p.add_argument("--smoke", type=int, metavar="N",
                    help="only N questions spread over the subset, written to results/smoke/")
-    p.add_argument("--subset", type=Path, default=ROOT / "subset_ids.json")
+    p.add_argument("--subset", type=Path, default=ROOT / "experiments" / "subset_ids.json")
     p.add_argument("--bird-dir", type=Path,
                    default=Path(os.environ.get("BIRD_DIR", ROOT / "data" / "dev_20240627")))
     p.add_argument("--results", type=Path, default=ROOT / "results")

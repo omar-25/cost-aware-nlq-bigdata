@@ -1,15 +1,24 @@
 """Conditions D (linking + k cheap samples + voting) and E (D + escalation)."""
-from .aggregator import Candidate, aggregate, result_key
+from src.pipeline import GenerationInput, build_prompt, extract_sql, load_schema
+
+from .aggregator import Candidate, aggregate
 from .config import Config
 from .coordinator import Coordinator
 from .cost import summarise
 from .escalation import escalation_reason
 from .interfaces import LLMRequest, Question, SQLExecutor
 from .linking import link_tables
-from .member2_fallback import build_sql_prompt, extract_sql
 from .selection import choose_k
 
 CONDITIONS = ("D", "E")
+
+
+def sql_from(text: str) -> str:
+    """Member 2's extraction, as in A/B: plain SQL or one fenced block, else no SQL."""
+    try:
+        return extract_sql(text)
+    except ValueError:
+        return ""
 
 
 class Pipeline:
@@ -18,6 +27,11 @@ class Pipeline:
         self.config, self.coordinator = config, coordinator
         self.executor, self.schemas = executor, schemas
 
+    def prompt(self, q: Question, tables) -> str:
+        """Member 2's prompt; `tables=None` gives the full schema, as in A/B."""
+        schema = load_schema(self.executor.path(q.db_id), table_names=tables)
+        return build_prompt(GenerationInput(q.question_id, q.db_id, q.question, q.evidence), schema)
+
     def run(self, q: Question, condition: str) -> dict:
         if condition not in CONDITIONS:
             raise ValueError(f"condition must be one of {CONDITIONS}")
@@ -25,17 +39,17 @@ class Pipeline:
 
         link = link_tables(q, schema, self.coordinator, cfg)
         k, k_reason = choose_k(link, cfg)
-        prompt = build_sql_prompt(q, {t: schema[t] for t in link.tables})
+        prompt = self.prompt(q, link.tables)
         generated = self.coordinator.generate(prompt, k)
 
         candidates = []
         for i, (model, call) in enumerate(generated):
-            sql = extract_sql(call.text)
+            sql = sql_from(call.text)
             candidates.append(Candidate(i, model, cfg.models[model].family, sql,
                                         self.executor.execute(q.db_id, sql)))
         vote = aggregate(candidates)
         final = vote.winner or candidates[0]
-        sql, result = final.sql, final.result
+        sql = final.sql
 
         events = [*link.call.events, *(e for _, call in generated for e in call.events)]
         sql_time = sum(c.result.latency_s for c in candidates)
@@ -49,24 +63,25 @@ class Pipeline:
         if escalated:
             # Full schema: a table missed by linking may be why the candidates disagree.
             call = self.coordinator.call(
-                LLMRequest(cfg.strong_model, build_sql_prompt(q, schema), 0.0,
+                LLMRequest(cfg.strong_model, self.prompt(q, None), 0.0,
                            cfg.strong_max_tokens), "escalation")
             events += call.events
             latency += call.latency_s
-            strong_sql = extract_sql(call.text)
+            strong_sql = sql_from(call.text)
             strong = self.executor.execute(q.db_id, strong_sql)
             sql_time += strong.latency_s
             if strong.ok or vote.winner is None:  # otherwise keep the cheap answer
-                sql, result = strong_sql, strong
+                sql = strong_sql
 
-        gold = self.executor.gold(q)
+        status, correct = self.executor.score(q, sql)
         return {
             "question_id": q.question_id,
             "condition": condition,
             "db_id": q.db_id,
             "difficulty": q.difficulty,
             "sql": sql,
-            "correct": result.ok and result_key(result) == result_key(gold),
+            "correct": correct,
+            "status": status,
             **summarise(events, cfg.models),
             "latency_s": round(latency + sql_time, 4),
             "sql_time_s": round(sql_time, 4),

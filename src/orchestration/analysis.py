@@ -25,6 +25,7 @@ def load_frame(results_dir: Path) -> tuple[pd.DataFrame, list[str]]:
         "tokens_in": sum(t["in"] for t in r["tokens"].values()),
         "tokens_out": sum(t["out"] for t in r["tokens"].values()),
         "usd": sum(r["cost"].values()), "escalated": bool(r.get("escalated", False)),
+        "status": r.get("status", ""),
         **{f"usd_{p}": r["cost"].get(p, 0.0) for p in PHASES},
         **{f"tokens_{p}": sum(r["tokens"].get(p, {}).values()) for p in PHASES},
         **{f"calls_{p}": r["calls_by_phase"].get(p, 0) if "calls_by_phase" in r else float("nan")
@@ -42,6 +43,14 @@ def load_frame(results_dir: Path) -> tuple[pd.DataFrame, list[str]]:
         warnings.append(f"Conditions cover different questions ({counts}); "
                         f"comparing only the {len(common)} they share.")
         df = df[df["question_id"].isin(common)]
+    # The 30 s gold limit depends on the machine: on Member 2's Colab run gold timed
+    # out for 575, 577 and 701; here only 701 does. A question whose gold failed in
+    # any condition is not scorable for all of them, so it leaves the comparison.
+    bad = sorted(set(df.loc[df["status"] == "reference_failed", "question_id"]))
+    if bad:
+        warnings.append(f"Gold SQL failed (timeout) in at least one condition for question(s) "
+                        f"{', '.join(map(str, bad))}; excluded from every condition.")
+        df = df[~df["question_id"].isin(bad)]
     if df.empty:
         raise ValueError("the conditions have no question in common")
     return df.reset_index(drop=True), warnings

@@ -20,13 +20,12 @@ from tests.fakes import ScriptedClient, unthrottled
 
 def main(n: int) -> None:
     bird = ROOT / "data" / "dev_20240627"
-    questions = spread(load_questions(bird, ROOT / "subset_ids.json"), n)
+    questions = spread(load_questions(bird, ROOT / "experiments" / "subset_ids.json"), n)
     out = ROOT / "outputs" / "offline_smoke"
     shutil.rmtree(out, ignore_errors=True)
     config = unthrottled(Config())
     clients = {}
     pipeline = build_pipeline(config, clients, bird, out / "cache", questions)
-    pipeline.executor.gold_cache.root = ROOT / ".cache" / "gold"  # real gold results, reusable
 
     def script(r):
         i, q = next((i, q) for i, q in enumerate(questions) if q.question in r.prompt)

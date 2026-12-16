@@ -1,10 +1,10 @@
 """Contracts between the orchestration code and Member 2's pipeline core.
 
-Member 2's modules were not in the repository when this was written. Anything
-that satisfies these protocols can be passed to `Coordinator` and `Pipeline`;
-`member2_fallback.py` holds the stand-ins used until then.
+`member2_adapter.py` implements them with Member 2's `src/pipeline`; the tests
+use in-memory doubles.
 """
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Protocol
 
 
@@ -66,8 +66,10 @@ class ResponseCache(Protocol):
 
 
 class SQLExecutor(Protocol):
+    def path(self, db_id: str) -> Path: ...
     def execute(self, db_id: str, sql: str) -> ExecResult: ...
-    def gold(self, question: "Question") -> ExecResult: ...
+    def score(self, question: "Question", sql: str) -> tuple[str, bool]:
+        """(status, correct), scored exactly as conditions A and B."""
 
 
 @dataclass(frozen=True)

@@ -80,7 +80,7 @@ class Coordinator:
             return CallResult(entry["text"], (*failed, done))
 
         for attempt in range(self.config.max_attempts):
-            self.throttles[request.model].acquire(len(request.prompt) // 3 + request.max_tokens)
+            self.throttles[request.model].acquire(len(request.prompt) // 3 + self.config.expected_output_tokens)
             started = time.monotonic()
             try:
                 r = self.clients[spec.provider].complete(request, self.config.timeout_s)

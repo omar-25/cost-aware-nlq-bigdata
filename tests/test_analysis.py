@@ -77,3 +77,31 @@ def test_dashboard_renders_with_and_without_data(tmp_path):
     synthetic(tmp_path)
     full = AppTest.from_string(app.format(str(tmp_path)), default_timeout=30).run()
     assert not full.exception and len(full.dataframe) == 3
+
+
+def member2_row(qid, condition, status):
+    return {"question_id": qid, "condition": condition, "db_id": "db", "difficulty": "simple",
+            "prompt_sha256": "h", "generated_sql": "SELECT 1", "correct": status == "correct",
+            "status": status, "requested_model": "m", "input_tokens": 900, "output_tokens": 300,
+            "estimated_list_cost_usd": 0.0002, "llm_latency_ms": 800.0, "prediction_latency_ms": 20.0,
+            "api_call_count": 2, "prior_paused_api_call_count": 1}
+
+
+def write_raw(path, rows):
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+
+def test_member2_rows_are_read_as_they_are(tmp_path):
+    write_raw(tmp_path / "condition_a.jsonl", [member2_row(1, "A", "correct")])
+    (r,) = records.load_all(tmp_path)
+    assert r["tokens"]["generation"] == {"in": 900, "out": 300} and r["cost"]["generation"] == 0.0002
+    assert r["calls"] == 3 and r["calls_by_phase"]["retries"] == 2 and r["latency_s"] == 0.82
+
+
+def test_gold_failure_in_any_condition_removes_the_question_everywhere(tmp_path):
+    write_raw(tmp_path / "condition_a.jsonl", [member2_row(1, "A", "reference_failed"),
+                                           member2_row(2, "A", "correct")])
+    write(tmp_path / "condition_D.jsonl", [{**fake(1, "D", True, {"generation": 0.1}), "status": "correct"},
+                                           {**fake(2, "D", True, {"generation": 0.1}), "status": "correct"}])
+    df, warnings = analysis.load_frame(tmp_path)
+    assert set(df["question_id"]) == {2} and any("question(s) 1;" in w for w in warnings)

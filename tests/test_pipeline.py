@@ -1,4 +1,7 @@
 import json
+import sqlite3
+import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -20,6 +23,11 @@ SCHEMA = {"a": table("x", "b_id", fks=[("b", "b_id")]), "b": table("b_id", "c_id
           "c": table("c_id")}
 Q = Question(7, "db", "How many?", "EVIDENCE-TEXT", "simple", "GOLD-SECRET")
 CFG = unthrottled(Config())
+DB = Path(tempfile.mkdtemp()) / "db.sqlite"
+with sqlite3.connect(DB) as _c:
+    _c.executescript("""CREATE TABLE c (c_id TEXT PRIMARY KEY);
+        CREATE TABLE b (b_id TEXT PRIMARY KEY, c_id TEXT REFERENCES c (c_id));
+        CREATE TABLE a (x TEXT, b_id TEXT REFERENCES b (b_id));""")
 ROWS = {"SELECT 1": ((1,),), "SELECT 2": ((2,),), "SELECT 3": ((3,),)}
 
 
@@ -35,7 +43,7 @@ def make(cheap, strong="SELECT 1", linking='```json\n{"source_tables": ["a"], "d
     client = ScriptedClient(script)
     coord = Coordinator(CFG, {"groq": client, "gemini": client},
                         DictCache() if cache is None else cache, sleep=lambda s: None)
-    return Pipeline(CFG, coord, TableExecutor(ROWS, ((1,),)), {"db": SCHEMA}), client
+    return Pipeline(CFG, coord, TableExecutor(ROWS, ((1,),), DB), {"db": SCHEMA}), client
 
 
 def test_agreement_is_not_escalated_and_every_call_is_counted():
@@ -80,6 +88,24 @@ def test_evidence_in_every_prompt_and_gold_in_none():
     p.run(Q, "E")
     assert len(client.requests) == 5
     assert all("EVIDENCE-TEXT" in r.prompt and "GOLD-SECRET" not in r.prompt for r in client.requests)
+
+
+def test_prompts_are_member2s_with_linked_or_full_schema():
+    from src.pipeline import GenerationInput, build_prompt, load_schema
+    p, client = make(["SELECT 2", "SELECT 3", "broken"], linking='{"source_tables": ["b"]}')
+    p.run(Q, "E")
+    generation = GenerationInput(Q.question_id, Q.db_id, Q.question, Q.evidence)
+    linked = build_prompt(generation, load_schema(DB, table_names=["b"]))
+    full = build_prompt(generation, load_schema(DB))
+    by_phase = {r.model == CFG.strong_model: r.prompt for r in client.requests
+                if "schema linking assistant" not in r.prompt}
+    assert by_phase == {False: linked, True: full}
+
+
+def test_fenced_or_chatty_replies_follow_member2s_extraction():
+    r = make(["```sql\nSELECT 1\n```", "Here you go: SELECT 1", "SELECT 1"])[0].run(Q, "D")
+    assert [c["sql"] for c in r["candidates"]] == ["SELECT 1", "", "SELECT 1"]
+    assert r["votes"] == 2 and r["status"] == "correct"
 
 
 def test_bad_linking_output_falls_back_to_full_schema():

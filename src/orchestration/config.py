@@ -12,7 +12,9 @@ class ModelSpec:
     usd_out: float  # list price per 1M output tokens, reasoning included
     rpm: int  # proactive throttle; real limits are per organisation/project
     tpm: int
-    reasoning: str  # provider-specific effort level
+    # Not sent: Member 2's client, used for A-E alike, leaves reasoning at the
+    # provider default. Kept in the cache key in case that ever changes.
+    reasoning: str = "provider-default"
 
 
 # Prices and model availability read from the providers' pages on 2026-12-14:
@@ -25,12 +27,14 @@ MODELS = {
     for m in [
         # Plan: "a Qwen coder model if offered, otherwise Llama-3.1-8B". Neither is
         # available on Groq's free plan now, so the small open model is gpt-oss-20b.
-        ModelSpec("openai/gpt-oss-20b", "groq", "gpt-oss", 0.17, 0.36, 30, 8_000, "low"),
+        ModelSpec("openai/gpt-oss-20b", "groq", "gpt-oss", 0.17, 0.36, 30, 8_000),
+        # Condition A's strong model, at the prices Member 2 used for A.
+        ModelSpec("openai/gpt-oss-120b", "groq", "gpt-oss", 0.33, 0.71, 30, 8_000),
         # Listed for comparison: dearer than the strong model below.
-        ModelSpec("qwen/qwen3.8-27b", "groq", "qwen", 0.80, 4.00, 30, 8_000, "none"),
-        ModelSpec("gemini-3.1-flash-lite", "gemini", "gemini", 0.25, 1.50, 10, 200_000, "minimal"),
+        ModelSpec("qwen/qwen3.8-27b", "groq", "qwen", 0.80, 4.00, 30, 8_000),
+        ModelSpec("gemini-3.1-flash-lite", "gemini", "gemini", 0.25, 1.50, 10, 200_000),
         # $0.75/$3.75 holds through 2026-12-31; it doubles on 2027-01-01.
-        ModelSpec("gemini-3.8-flash", "gemini", "gemini", 0.75, 3.75, 5, 200_000, "low"),
+        ModelSpec("gemini-3.8-flash", "gemini", "gemini", 0.75, 3.75, 5, 200_000),
     ]
 }
 
@@ -51,8 +55,12 @@ class Config:
     large_min_columns: int = 60
     first_temperature: float = 0.0
     resample_temperature: float = 0.7
-    max_tokens: int = 1500
-    strong_max_tokens: int = 4000
+    # Member 2's default, used for A and B. Lower caps truncate gpt-oss's reasoning.
+    max_tokens: int = 8192
+    strong_max_tokens: int = 8192
+    # Throttle budget per call. Calls are billed on actual use, so budgeting the
+    # max_tokens cap would allow one call a minute. B averaged 290 output tokens.
+    expected_output_tokens: int = 400
     timeout_s: float = 60.0
     max_attempts: int = 5
     backoff_base_s: float = 2.0
@@ -67,7 +75,8 @@ class Config:
         """
         used = {*self.voting_pool, self.linking_model, self.strong_model}
         values = {k: v for k, v in asdict(self).items()
-                  if k not in ("models", "timeout_s", "max_attempts", "backoff_base_s", "max_wait_s")}
+                  if k not in ("models", "timeout_s", "max_attempts", "backoff_base_s", "max_wait_s",
+                               "expected_output_tokens")}
         values["models"] = [(m, s.usd_in, s.usd_out, s.reasoning)
                             for m, s in sorted(self.models.items()) if m in used]
         return hashlib.sha256(repr(sorted(values.items())).encode()).hexdigest()[:10]

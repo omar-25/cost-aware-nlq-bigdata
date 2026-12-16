@@ -4,6 +4,5 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PY=${PYTHON:-.venv/bin/python}
-"$PY" -m src.orchestration.warm_gold
 "$PY" -m src.orchestration.run "$@"
 "$PY" -m src.orchestration.plots

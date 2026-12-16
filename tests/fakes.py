@@ -36,16 +36,27 @@ class ScriptedClient:
 
 
 class TableExecutor:
-    """Maps SQL text to rows; an unknown query fails like a bad one would."""
+    """Maps SQL text to rows; an unknown query fails like a bad one would.
 
-    def __init__(self, rows, gold):
-        self.rows, self.gold_rows = rows, gold
+    `db_path` is a real SQLite file, read only for the prompt's schema.
+    """
+
+    def __init__(self, rows, gold, db_path):
+        self.rows, self.gold_rows, self.db_path = rows, gold, db_path
+
+    def path(self, db_id):
+        return self.db_path
 
     def execute(self, db_id, sql):
         return ExecResult(True, self.rows[sql]) if sql in self.rows else ExecResult(False, error="bad SQL")
 
-    def gold(self, question):
-        return ExecResult(True, self.gold_rows)
+    def score(self, question, sql):
+        if not sql:
+            return "invalid_response", False
+        if sql not in self.rows:
+            return "prediction_failed", False
+        ok = set(self.rows[sql]) == set(self.gold_rows)
+        return ("correct" if ok else "incorrect"), ok
 
 
 def unthrottled(config):
