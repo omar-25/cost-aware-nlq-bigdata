@@ -15,11 +15,22 @@ The full run can be stopped and repeated. Finished questions are skipped and
 cached responses are reused. It exits with code 2 when a daily limit stops it:
 run the same command again after the limit resets.
 
+The default question list is `experiments/subset_ids.json` (500 IDs). To match
+Member 2's A/B run, pass `--subset experiments/completed_subset_ids.json` (299 IDs).
+
 `python -m src.orchestration.plots` rebuilds `results/figures/` from every
-`results/*.jsonl`, so files for A, B and C are picked up once they are there.
+`results/*.jsonl`. Member 2's `condition_a.jsonl` and `condition_b.jsonl` are
+read in their own format and converted on load (`records.from_member2`).
 `python -m pytest` runs the tests without network access.
 
 ## How it works
+
+D and E use Member 2's `src/pipeline` for everything A and B used: `build_prompt`
+with `load_schema` (linked tables, or the full schema for escalation), the
+`LLMClient` request and reply parsing, `extract_sql`, `execute_sql`, and
+`evaluate_prediction` in BIRD mode with a 30 s limit. `member2_adapter.py` is the
+bridge. Our coordinator keeps retries, throttling and caching, because voting
+needs the sample number in the cache key and Member 2's cache key lacks it.
 
 | Step | Module | Rule |
 | --- | --- | --- |
@@ -40,6 +51,9 @@ run the same command again after the limit resets.
 - Dollars use the list prices in `config.py`, read on 2026-12-14.
 - A question that fails because of the network or a limit is left out and
   retried on the next run. It is never scored as wrong.
+- Gold SQL runs under the same 30 s limit as A/B, and the result depends on the
+  machine (575 and 577 timed out on Member 2's Colab, not here). The analysis drops
+  a question from every condition if its gold failed in any of them.
 
 ## Record format
 

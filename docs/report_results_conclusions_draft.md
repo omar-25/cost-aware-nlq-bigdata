@@ -3,6 +3,12 @@
 > Every `[NUMBER FROM RUN]` must be filled from `results/figures/numbers.md`,
 > which is generated from the JSONL files. Where the text offers alternatives
 > in {braces}, keep the one the numbers support.
+>
+> **Status 16 Dec 2026:** only rows A and B are filled, from Member 2's real runs
+> (`results/condition_a.jsonl`, `condition_b.jsonl`), on the 296 of their 299
+> questions whose gold query ran within 30 s. C does not exist yet and D/E have
+> not been run, so all other numbers are still open. If D/E cover the same 296
+> questions the A/B values stay as they are; otherwise regenerate them.
 
 ## Results
 
@@ -20,21 +26,25 @@ themselves used free tiers. Every call is counted, including failed attempts.
 
 | Condition | Accuracy (95% interval) | USD per 1,000 questions | Tokens per question | Calls per question | Median latency (s) |
 | --- | --- | --- | --- | --- | --- |
-| A: strong, full schema | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] |
-| B: cheap, full schema | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] |
+| A: strong, full schema | 57.1% (51.4-62.6) | $0.48 | 1,142 | 1.01 | 0.99 |
+| B: cheap, full schema | 57.8% (52.1-63.3) | $0.25 | 1,154 | 1.00 | 0.71 |
 | C: cheap + linking | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] |
 | D: k cheap + voting | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] |
 | E: D + escalation | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] |
 
-Condition A sets the accuracy reference at [NUMBER FROM RUN]% for
-$[NUMBER FROM RUN] per 1,000 questions, and B sets the cost floor at
-$[NUMBER FROM RUN] with [NUMBER FROM RUN]% accuracy. The full pipeline, E,
+Condition A sets the accuracy reference at 57.1% for
+$0.48 per 1,000 questions, and B sets the cost floor at
+$0.25 with 57.8% accuracy. The full pipeline, E,
 reaches [NUMBER FROM RUN]%, a difference of [NUMBER FROM RUN] points from A, at
 [NUMBER FROM RUN]% of A's cost. {E is cheaper than A. / E is not cheaper than
 A: the calls spent on linking and voting cost more than they save.}
 
 Where the intervals of two conditions overlap substantially, we do not claim
 that one is more accurate than the other.
+
+A and B used `openai/gpt-oss-120b` and `openai/gpt-oss-20b` on Groq. Their
+latency includes retry waits, because Member 2's client times the whole request
+including backoff.
 
 ### Does linking help? (C against B)
 
