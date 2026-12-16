@@ -1,9 +1,8 @@
-# Add shared Python dependencies here as project components are introduced.
 duckdb
 matplotlib
 networkx
 pandas
 pytest
-requests
+requests>=2.32.5,<3
 sqlglot
 streamlit

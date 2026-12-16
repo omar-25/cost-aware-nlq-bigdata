@@ -1,0 +1,4 @@
+/experiments/subset_ids.json -text
+/results/condition_a.jsonl -text
+/results/condition_b.jsonl -text
+/results/baseline_summary.csv -text whitespace=cr-at-eol
