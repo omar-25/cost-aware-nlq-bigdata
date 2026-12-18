@@ -1,56 +1,27 @@
 # Draft: Results and Conclusions (Member 4)
 
-> Every `[NUMBER FROM RUN]` must be filled from `results/figures/numbers.md`,
-> which is generated from the JSONL files. Where the text offers alternatives
-> in {braces}, keep the one the numbers support.
->
-> **Status 17 Dec 2026: the main comparison below is not filled.** All five
-> conditions have run on only 38 common questions, and those are not
-> representative (see "Results available so far"). The placeholders stay open
-> until C-E cover the A/B question set, or the team agrees to report a smaller set.
-
-## Results available so far
-
-Every number here comes from the JSONL files via `results/figures/numbers.md`.
-
-**A against B, 296 questions** (Member 2's run; the 299 shared IDs minus 575,
-577 and 701, whose gold query timed out at 30 s):
-
-| Condition | Accuracy (95% interval) | USD per 1,000 questions | Tokens per question | Median latency (s) |
-| --- | --- | --- | --- | --- |
-| A: `gpt-oss-120b`, full schema | 57.1% (51.4-62.6) | $0.48 | 1,142 | 0.99 |
-| B: `gpt-oss-20b`, full schema | 57.8% (52.1-63.3) | $0.25 | 1,154 | 0.71 |
-
-The cheap model matched the strong one: the intervals overlap almost entirely.
-
-**All five conditions, 38 questions.** Groq's free tier allows 100 requests a day
-to `gpt-oss-20b` on our account, and the run stopped after the first 38 IDs in
-file order: 31 from `california_schools` and 7 from `financial`. Member 1's EDA
-found `california_schools` the hardest database, so these accuracies are far below
-the 296-question figures and must not be read as the subset's.
-
-| Condition | Correct / 38 | Accuracy (95% interval) | USD per 1,000 questions | Calls per question | Median latency (s) |
-| --- | --- | --- | --- | --- | --- |
-| A: strong, full schema | 11 | 28.9% (17.0-44.8) | $0.59 | 1.00 | 1.17 |
-| B: cheap, full schema | 12 | 31.6% (19.1-47.5) | $0.31 | 1.00 | 0.67 |
-| C: cheap + linking | 9 | 23.7% (13.0-39.2) | $0.41 | 2.03 | 3.18 |
-| D: k cheap + voting | 10 | 26.3% (15.0-42.0) | $1.10 | 4.74 | 5.67 |
-| E: D + escalation | 11 | 28.9% (17.0-44.8) | $1.27 | 5.00 | 6.18 |
-
-In E, 10 of 38 questions (26%) were escalated. Escalation fixed 2 of them and
-broke 1 that D had right. With 38 questions the intervals overlap for every pair
-of conditions, so these figures show no difference between conditions in either
-direction.
+> **Status 19 Dec 2026: filled.** All five conditions ran on the same 299
+> questions; 296 are scored (see Setup). Every number below comes from the JSONL
+> files: `results/figures/numbers.md` (`python -m src.orchestration.plots`) and
+> `results/figures/paired.md` (`python -m experiments.paired_analysis`).
 
 ## Results
 
 ### Setup
 
-All five conditions were run on the same [NUMBER FROM RUN] questions from the
-BIRD dev set, stratified by difficulty. Execution accuracy is the share of
-questions whose query returns the same set of rows as the gold query. Dollar
-costs are computed from the providers' published list prices, because the runs
-themselves used free tiers. Every call is counted, including failed attempts.
+All five conditions were run on the same 299 questions: the first 299 IDs of the
+team's 500-question subset of the BIRD dev set (`experiments/completed_subset_ids.json`),
+which are the questions Member 2's A and B runs completed. Three questions (575,
+577 and 701) are excluded from every condition because their gold query timed
+out at 30 s in at least one run, leaving 296: 195 simple, 77 moderate and 24
+challenging. Execution accuracy is the share of questions whose query returns the
+same set of rows as the gold query. Dollar costs are computed from the providers'
+published list prices, because the runs themselves used free tiers. Every call is
+counted, including failed attempts.
+
+Accuracy intervals are 95% Wilson intervals. Because every condition answered the
+same questions, pairs of conditions are also compared with an exact McNemar test,
+which only counts the questions where exactly one of the two was right.
 
 ### Cost versus accuracy
 
@@ -58,53 +29,67 @@ themselves used free tiers. Every call is counted, including failed attempts.
 
 | Condition | Accuracy (95% interval) | USD per 1,000 questions | Tokens per question | Calls per question | Median latency (s) |
 | --- | --- | --- | --- | --- | --- |
-| A: strong, full schema | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] |
-| B: cheap, full schema | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] |
-| C: cheap + linking | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] |
-| D: k cheap + voting | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] |
-| E: D + escalation | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] | [NUMBER FROM RUN] |
+| A: strong, full schema | 57.1% (51.4-62.6) | $0.48 | 1,142 | 1.01 | 0.99 |
+| B: cheap, full schema | 57.8% (52.1-63.3) | $0.25 | 1,154 | 1.00 | 0.71 |
+| C: cheap + linking | 58.1% (52.4-63.6) | $0.33 | 1,236 | 2.07 | 2.14 |
+| D: k cheap + voting | 61.1% (55.5-66.5) | $0.85 | 2,995 | 4.64 | 3.05 |
+| E: D + escalation | 61.8% (56.2-67.2) | $0.91 | 3,138 | 4.76 | 3.20 |
 
-Condition A sets the accuracy reference at [NUMBER FROM RUN]% for
-$[NUMBER FROM RUN] per 1,000 questions, and B sets the cost floor at
-$[NUMBER FROM RUN] with [NUMBER FROM RUN]% accuracy. The full pipeline, E,
-reaches [NUMBER FROM RUN]%, a difference of [NUMBER FROM RUN] points from A, at
-[NUMBER FROM RUN]% of A's cost. {E is cheaper than A. / E is not cheaper than
-A: the calls spent on linking and voting cost more than they save.}
+Condition A sets the accuracy reference at 57.1% for $0.48 per 1,000 questions,
+and B sets the cost floor at $0.25 with 57.8% accuracy. The full pipeline, E,
+reaches 61.8%, 4.7 points above A, at 189% of A's cost. E is not cheaper than A:
+the calls spent on linking and voting cost more than they save.
 
-Where the intervals of two conditions overlap substantially, we do not claim
-that one is more accurate than the other.
+The reason is the price gap. On Groq the strong model costs only about twice as
+much per question as the cheap one ($0.48 against $0.25 per 1,000), while D and E
+make 4.6-4.8 calls per question. A cascade can only save money when the strong
+model costs several times more than the cheap calls it replaces.
+
+The accuracy intervals of all five conditions overlap. Paired on the same
+questions, E was right on 23 questions where A was wrong and wrong on 9 where A was
+right (exact McNemar p = 0.02). D against A gives 25 and 13 (p = 0.07), E against B
+23 and 11 (p = 0.06), and D against B 24 and 14 (p = 0.14). Six comparisons were
+made, so with a Bonferroni correction (p < 0.008) none of them is significant. We
+read this as evidence that voting adds a few points of accuracy, not as proof.
 
 A and B used `openai/gpt-oss-120b` and `openai/gpt-oss-20b` on Groq. Their
 latency includes retry waits, because Member 2's client times the whole request
-including backoff.
+including backoff. D and E's 95th-percentile latency is 14.2 s, against 3.4 s for A.
 
 ### Does linking help? (C against B)
 
-Linking changes accuracy from [NUMBER FROM RUN]% to [NUMBER FROM RUN]%. The
-linking call costs $[NUMBER FROM RUN] per 1,000 questions, while the shorter
-generation prompt saves $[NUMBER FROM RUN]. {The saving covers the call. / The
-call costs more than it saves.}
+Linking changes accuracy from 57.8% to 58.1%: C and B disagree on 37 questions,
+19 in C's favour and 18 in B's (p = 1.0), so there is no measurable effect. The
+linking call costs $0.15 per 1,000 questions, while the shorter generation prompt
+saves $0.07. The call costs more than it saves. Linking never failed: every
+question got a usable table list.
 
 ### Does voting repair errors? (D against C)
 
-Voting changes accuracy by [NUMBER FROM RUN] points and multiplies generation
-cost by [NUMBER FROM RUN]. C uses one model, while D also draws on a second
-model family, so this difference combines repeated sampling with model mixing.
+Voting raises accuracy by 3.0 points (58.1% to 61.1%) and multiplies generation
+cost by 3.8. The number of samples was 2 for 62 questions, 3 for 135 and 5 for 99.
+C uses one model, while D also draws on a second model family, so this difference
+combines repeated sampling with model mixing.
+
+The vote is a useful confidence signal. When D had a clear majority (261
+questions) its answer was right 66.7% of the time; when it did not (35 questions)
+it was right only 20% of the time (7 of 35).
 
 ### What does escalation buy? (E against D)
 
-[NUMBER FROM RUN]% of questions had no clear majority and were escalated. This
-raises accuracy by [NUMBER FROM RUN] points and adds $[NUMBER FROM RUN] per
-1,000 questions. E reuses D's candidates, so the difference comes only from the
-escalated questions.
+11.8% of questions (35) had no clear majority and were escalated, all because the
+candidates disagreed. This raises accuracy by 0.7 points and adds $0.06 per 1,000
+questions. Escalation fixed 4 questions D had wrong and broke 2 that D had right.
+E reuses D's candidates, so the difference comes only from the escalated questions.
+Most weak-vote questions stayed wrong: the strong model, which is A's model, also
+fails on most of the questions that split the cheap models.
 
 ### Where the money goes
 
 *Figure: `phase_cost.png`*
 
-In E, linking takes [NUMBER FROM RUN]% of the cost, generation
-[NUMBER FROM RUN]% and escalation [NUMBER FROM RUN]%. Failed attempts account
-for [NUMBER FROM RUN] calls per question. Their dollar cost is recorded as zero
+In E, linking takes 16% of the cost, generation 77% and escalation 7%. Failed
+attempts account for 0.18 calls per question. Their dollar cost is recorded as zero
 because the providers return no token usage for them, so any amount billed for a
 timed-out request is missing from the totals.
 
@@ -112,20 +97,23 @@ timed-out request is missing from the totals.
 
 *Figure: `difficulty_accuracy.png`*
 
-On simple questions E reaches [NUMBER FROM RUN]% against [NUMBER FROM RUN]% for
-A. On moderate questions the figures are [NUMBER FROM RUN]% and
-[NUMBER FROM RUN]%, and on challenging ones [NUMBER FROM RUN]% and
-[NUMBER FROM RUN]%. The challenging group has only [NUMBER FROM RUN] questions,
-so its intervals are wide. The escalation rate {rises / does not rise} with
-difficulty: [NUMBER FROM RUN]%, [NUMBER FROM RUN]% and [NUMBER FROM RUN]%.
+On simple questions E reaches 72.8% against 67.2% for A. On moderate questions the
+figures are 41.6% and 39.0%, and on challenging ones 37.5% and 33.3%. The
+challenging group has only 24 questions, so its intervals are wide. The escalation
+rate does not rise with difficulty: 11.3%, 13.0% and 12.5%.
 
 ## Conclusions
 
 The project asked how much accuracy a text-to-SQL pipeline keeps as its cost
-falls. On this subset, the full pipeline kept [NUMBER FROM RUN]% of the strong
-model's accuracy at [NUMBER FROM RUN]% of its cost. {The cascade is worth using
-at current list prices. / At current list prices, calling the strong model
-directly is the better choice.}
+falls. On this subset, the full pipeline kept 108% of the strong model's accuracy
+(61.8% against 57.1%) at 189% of its cost. At current list prices, calling the
+strong model directly is the better choice on cost; the cascade is the better
+choice only if a few points of accuracy are worth paying about twice as much.
+
+The cheap model alone (B) matched the strong one at half the price, so on this
+benchmark the cheapest condition is also among the best value. Voting, not
+escalation, produced the accuracy gain, and the vote's agreement level reliably
+flags answers that are likely wrong.
 
 ### Limitations
 
@@ -137,6 +125,11 @@ directly is the better choice.}
 - **Matching rows is not proof of a correct query.** A wrong query can return
   the gold rows by coincidence, and some gold queries may contain errors.
 - **The sampling thresholds were set by hand**, not tuned on separate data.
+- **Gold timeouts depend on the machine.** 575 and 577 timed out at 30 s on Member
+  2's Colab runs but not on ours; 701 timed out on both. All three are excluded
+  from every condition.
+- **The subset is the first 299 of 500 IDs**, the ones the A/B runs completed
+  within the free tier, not a fresh random sample.
 - **Scope.** The results cover one subset of one English benchmark on SQLite.
 
 ### Future work
