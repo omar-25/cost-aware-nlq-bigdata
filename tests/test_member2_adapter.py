@@ -112,3 +112,54 @@ def test_missing_keys_stop_before_any_call(monkeypatch):
     monkeypatch.setattr(m2, "get_api_key", lambda provider: None)
     with pytest.raises(FatalError, match="GROQ_API_KEY, GEMINI_API_KEY"):
         m2.make_clients(MODELS)
+
+
+def test_extra_keys_are_found_in_numeric_order(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY10", "k10")
+    monkeypatch.setenv("GROQ_API_KEY2", "k2")
+    monkeypatch.setenv("GROQ_API_KEY3", "dummy-groq")  # same as GROQ_API_KEY: kept once
+    monkeypatch.setenv("GROQ_API_KEY_OLD", "ignored")
+    assert m2.api_keys("groq") == ["dummy-groq", "k2", "k10"]
+
+
+DAILY = {"error": {"message": "Rate limit reached ... on requests per day (RPD): Limit 100"}}
+
+
+def keyed_replies(monkeypatch, by_key):
+    """requests.post answers by the key in the Authorization header."""
+    used = []
+
+    def post(url, headers=None, **kw):
+        key = headers["Authorization"].removeprefix("Bearer ")
+        used.append(key)
+        status, body = by_key[key]
+        r = requests.Response()
+        r.status_code, r._content = status, json.dumps(body).encode()
+        return r
+    monkeypatch.setattr(m2.requests, "post", post)
+    return used
+
+
+def test_daily_limit_moves_to_the_next_key_and_stays_there(monkeypatch):
+    used = keyed_replies(monkeypatch, {"a": (429, DAILY), "b": (200, GROQ_OK)})
+    client = m2.Member2Client("groq", MODELS, keys=["a", "b"])
+    req = LLMRequest("openai/gpt-oss-20b", "p", 0.7, 99)
+    assert "SELECT 1" in client.complete(req, 5).text
+    assert "SELECT 1" in client.complete(req, 5).text
+    assert used == ["a", "b", "b"]
+
+
+def test_daily_limit_on_every_key_stops_the_run(monkeypatch):
+    used = keyed_replies(monkeypatch, {"a": (429, DAILY), "b": (429, DAILY)})
+    with pytest.raises(RateLimitError) as err:
+        m2.Member2Client("groq", MODELS, keys=["a", "b"]).complete(
+            LLMRequest("openai/gpt-oss-20b", "p", 0.7, 99), 5)
+    assert err.value.daily and used == ["a", "b"]
+
+
+def test_per_minute_limit_does_not_switch_keys(monkeypatch):
+    used = keyed_replies(monkeypatch, {"a": (429, {"error": {"message": "per minute"}}), "b": (200, GROQ_OK)})
+    client = m2.Member2Client("groq", MODELS, keys=["a", "b"])
+    with pytest.raises(RateLimitError) as err:
+        client.complete(LLMRequest("openai/gpt-oss-20b", "p", 0.7, 99), 5)
+    assert not err.value.daily and used == ["a"] and client._current == 0

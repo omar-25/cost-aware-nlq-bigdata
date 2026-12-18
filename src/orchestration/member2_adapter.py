@@ -10,7 +10,9 @@ Only two things stay on our side, because voting needs them:
 * HTTP errors are turned into our exception types (rate limit with Retry-After,
   transient, fatal) inside the `transport` hook that `LLMClient` accepts.
 """
+import os
 import re
+import threading
 from pathlib import Path
 from time import perf_counter
 
@@ -66,13 +68,52 @@ def _transport(request: requests.Request, timeout: float) -> dict:
     return payload
 
 
-class Member2Client:
-    """Our `ModelClient` protocol on top of Member 2's `LLMClient`."""
+_KEY_VARS = {"groq": "GROQ_API_KEY", "gemini": "GEMINI_API_KEY"}
 
-    def __init__(self, provider: str, models: dict[str, ModelSpec], transport=_transport):
+
+def api_keys(provider: str) -> list[str]:
+    """Every key for a provider: Member 2's lookup first, then GROQ_API_KEY2,
+    GROQ_API_KEY3, ... (or GEMINI_API_KEY2, ...) in numeric order, without repeats."""
+    prefix = _KEY_VARS[provider]
+    extra = sorted((int(name[len(prefix):]), value.strip()) for name, value in os.environ.items()
+                   if name.startswith(prefix) and name[len(prefix):].isdigit() and value.strip())
+    keys = [get_api_key(provider)] + [value for _, value in extra]
+    return list(dict.fromkeys(k for k in keys if k))
+
+
+class Member2Client:
+    """Our `ModelClient` protocol on top of Member 2's `LLMClient`.
+
+    With several keys, a key that hits its daily limit is set aside and the same
+    request is sent with the next one. Model, prompt and settings do not change, so
+    the result is the same as with one key. Only when every key is used up does the
+    daily RateLimitError reach the coordinator, which stops the run.
+    """
+
+    def __init__(self, provider: str, models: dict[str, ModelSpec], transport=_transport,
+                 keys: list[str] | None = None):
         self.provider, self.models, self.transport = provider, models, transport
+        self.keys = list(keys) if keys is not None else api_keys(provider)
+        self._current = 0
+        self._lock = threading.Lock()
 
     def complete(self, request: LLMRequest, timeout_s: float) -> LLMResponse:
+        while True:
+            with self._lock:
+                index = self._current
+            key = self.keys[index] if index < len(self.keys) else None
+            try:
+                return self._complete(request, timeout_s, key)
+            except RateLimitError as err:
+                if not err.daily:
+                    raise
+                with self._lock:
+                    if self._current == index:  # another thread may have moved on already
+                        self._current += 1
+                    if self._current >= len(self.keys):
+                        raise
+
+    def _complete(self, request: LLMRequest, timeout_s: float, key: str | None) -> LLMResponse:
         spec = self.models[request.model]
         config = ModelConfig(self.provider, request.model, spec.usd_in, spec.usd_out,
                              request.temperature, request.max_tokens)
@@ -83,8 +124,8 @@ class Member2Client:
             return seen["payload"]
 
         started = perf_counter()
-        result = LLMClient(config, max_attempts=1, request_timeout=timeout_s,
-                           transport=transport).generate_sql(request.prompt)
+        result = LLMClient(config, max_attempts=1, request_timeout=timeout_s, transport=transport,
+                           credential_lookup=lambda provider: key).generate_sql(request.prompt)
         latency = round(perf_counter() - started, 4)
         if result.status == "configuration_error":
             raise FatalError(result.error or "configuration error")
