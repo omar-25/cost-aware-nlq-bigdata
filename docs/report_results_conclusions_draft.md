@@ -76,6 +76,13 @@ dropped a gold table, only one was caused by a missing foreign-key path; in the
 rest the model did not name a needed table. These 31 are hard questions anyway:
 B, with the full schema, solved only 7 of them (22.6%).
 
+A linking prompt rewritten after SchemaGraphSQL (source and destination tables
+defined by role, evidence in its own section, foreign keys listed) changed little
+on the same 296 questions: recall 94.6% against 93.9%, every gold table kept for
+90.9% against 89.5% (7 questions gained, 3 lost), F1 unchanged at 91.0%, at 37%
+more linking input tokens (`results/figures/linking_prompt_test.md`). The prompt
+is not what limits linking here.
+
 ### Does voting repair errors? (D against C)
 
 Voting raises accuracy by 3.0 points (58.1% to 61.1%) and multiplies generation
