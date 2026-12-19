@@ -64,6 +64,18 @@ linking call costs $0.15 per 1,000 questions, while the shorter generation promp
 saves $0.07. The call costs more than it saves. Linking never failed: every
 question got a usable table list.
 
+The linker itself works well. Against the tables the gold SQL uses, it reaches
+88.2% precision and 93.9% recall (micro; 91.9% and 94.4% averaged per question),
+close to the 86.2% and 95.7% SchemaGraphSQL reports for the same graph method on
+the full dev set. It kept every gold table for 265 of 296 questions (89.5%). On
+those questions C and B are equally accurate (61.9% each), so a correct, smaller
+schema did not help the cheap model. The likely reason is schema size: these
+databases average 6.8 tables and the full-schema prompt is about 860 tokens, so
+there is little irrelevant schema to remove. Of the 31 questions where linking
+dropped a gold table, only one was caused by a missing foreign-key path; in the
+rest the model did not name a needed table. These 31 are hard questions anyway:
+B, with the full schema, solved only 7 of them (22.6%).
+
 ### Does voting repair errors? (D against C)
 
 Voting raises accuracy by 3.0 points (58.1% to 61.1%) and multiplies generation
