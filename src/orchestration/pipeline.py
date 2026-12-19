@@ -2,7 +2,7 @@
 and E (D + escalation)."""
 from src.pipeline import GenerationInput, build_prompt, extract_sql, load_schema
 
-from .aggregator import Candidate, aggregate
+from .aggregator import Candidate, aggregate, result_key
 from .config import Config
 from .coordinator import Coordinator
 from .cost import summarise
@@ -22,6 +22,22 @@ def sql_from(text: str) -> str:
         return ""
 
 
+def _call_info(call) -> dict:
+    done = call.events[-1]
+    return {"latency_s": call.latency_s, "tokens_in": done.tokens_in, "tokens_out": done.tokens_out,
+            "failed_attempts": len(call.events) - 1}
+
+
+def _sample_info(request: LLMRequest) -> dict:
+    return {"index": request.sample_index, "model": request.model,
+            "temperature": request.temperature}
+
+
+def _exec_info(result, preview: int = 20) -> dict:
+    return {"ok": result.ok, "error": result.error, "n_rows": len(result.rows),
+            "rows": [list(r) for r in result.rows[:preview]], "sql_latency_s": result.latency_s}
+
+
 class Pipeline:
     def __init__(self, config: Config, coordinator: Coordinator, executor: SQLExecutor,
                  schemas: dict[str, dict]):
@@ -33,12 +49,20 @@ class Pipeline:
         schema = load_schema(self.executor.path(q.db_id), table_names=tables)
         return build_prompt(GenerationInput(q.question_id, q.db_id, q.question, q.evidence), schema)
 
-    def run(self, q: Question, condition: str) -> dict:
+    def run(self, q: Question, condition: str, trace=None) -> dict:
+        """`trace(step, data)`, if given, is told about each phase as it happens, for
+        the dashboard's live view. It never changes the record. Without a gold query
+        (a question typed in the dashboard) the answer is executed but not scored."""
         if condition not in CONDITIONS:
             raise ValueError(f"condition must be one of {CONDITIONS}")
         cfg, schema = self.config, self.schemas[q.db_id]
+        emit = trace or (lambda step, data: None)
 
+        emit("linking_start", {"model": cfg.linking_model, "tables": sorted(schema)})
         link = link_tables(q, schema, self.coordinator, cfg)
+        emit("linking_done", {"tables": list(link.tables), "fallback": link.fallback_reason,
+                              "max_path_length": link.max_path_length,
+                              "n_columns": link.n_columns, **_call_info(link.call)})
         prompt = self.prompt(q, link.tables)
         if condition == "C":
             # The same request as D's first sample (cheap model, temperature 0), so C
@@ -46,16 +70,27 @@ class Pipeline:
             k, k_reason = 1, "condition C: one cheap call"
             model = cfg.voting_pool[0]
             request = LLMRequest(model, prompt, cfg.first_temperature, cfg.max_tokens, sample_index=0)
-            generated = [(model, self.coordinator.call(request, "generation"))]
+            emit("k", {"k": k, "reason": k_reason, "samples": [_sample_info(request)],
+                       "prompt_chars": len(prompt)})
+            call = self.coordinator.call(request, "generation")
+            emit("sample_done", {**_sample_info(request), "sql": sql_from(call.text), **_call_info(call)})
+            generated = [(model, call)]
         else:
             k, k_reason = choose_k(link, cfg)
-            generated = self.coordinator.generate(prompt, k)
+            pool = cfg.voting_pool
+            emit("k", {"k": k, "reason": k_reason, "prompt_chars": len(prompt), "samples": [
+                {"index": i, "model": pool[i % len(pool)],
+                 "temperature": cfg.first_temperature if i < len(pool) else cfg.resample_temperature}
+                for i in range(k)]})
+            generated = self.coordinator.generate(prompt, k, on_done=lambda r, c: emit(
+                "sample_done", {**_sample_info(r), "sql": sql_from(c.text), **_call_info(c)}))
 
         candidates = []
         for i, (model, call) in enumerate(generated):
             sql = sql_from(call.text)
             candidates.append(Candidate(i, model, cfg.models[model].family, sql,
                                         self.executor.execute(q.db_id, sql)))
+            emit("executed", {"index": i, **_exec_info(candidates[-1].result)})
         vote = aggregate(candidates)
         final = vote.winner or candidates[0]
         sql = final.sql
@@ -68,8 +103,17 @@ class Pipeline:
         # Logged for D too: it shows which questions E would have escalated.
         reason = escalation_reason(vote)
         escalated = condition == "E" and reason is not None
+        groups: dict = {}
+        for c in candidates:
+            if c.result.ok:
+                groups.setdefault(result_key(c.result), []).append(c.index)
+        emit("vote", {"winner": vote.winner.index if vote.winner else None, "votes": vote.votes,
+                      "n_candidates": vote.n_candidates, "n_valid": vote.n_valid,
+                      "groups": list(groups.values()), "clear_majority": vote.clear_majority,
+                      "reason": reason, "escalate": escalated})
         strong_sql = None
         if escalated:
+            emit("escalation_start", {"model": cfg.strong_model})
             # Full schema: a table missed by linking may be why the candidates disagree.
             call = self.coordinator.call(
                 LLMRequest(cfg.strong_model, self.prompt(q, None), 0.0,
@@ -81,8 +125,15 @@ class Pipeline:
             sql_time += strong.latency_s
             if strong.ok or vote.winner is None:  # otherwise keep the cheap answer
                 sql = strong_sql
+            emit("escalation_done", {"model": cfg.strong_model, "sql": strong_sql,
+                                     "used": sql == strong_sql, **_exec_info(strong),
+                                     **_call_info(call)})
 
-        status, correct = self.executor.score(q, sql)
+        if q.gold_sql:
+            status, correct = self.executor.score(q, sql)
+        else:
+            status, correct = "no_reference", None
+        emit("scored", {"status": status, "correct": correct, "sql": sql})
         return {
             "question_id": q.question_id,
             "condition": condition,
